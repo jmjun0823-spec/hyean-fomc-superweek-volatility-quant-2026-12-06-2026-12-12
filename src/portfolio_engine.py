@@ -68,9 +68,19 @@ def build_all_claims_audit_table(
     r_summary: Dict[str, Any],
 ) -> pd.DataFrame:
     end_drag = drag_path_df.iloc[-1]
+    bench_cagr = float(portfolio_df.loc[0, "cagr_pct"])
+    agg_cagr = float(portfolio_df.loc[1, "cagr_pct"])
+    hyean_cagr = float(portfolio_df.loc[2, "cagr_pct"])
+
     bench_sharpe = float(portfolio_df.loc[0, "sharpe_ratio"])
     agg_sharpe = float(portfolio_df.loc[1, "sharpe_ratio"])
     hyean_sharpe = float(portfolio_df.loc[2, "sharpe_ratio"])
+    hyean_mdd = float(portfolio_df.loc[2, "max_drawdown_pct"])
+
+    tax_neg_and_sig = (
+        float(domestic_stats["dec_kq_underperf_pctp"]) < 0.0
+        and float(domestic_stats["dec_tax_p_value"]) < 0.01
+    )
 
     claims: List[Dict[str, Any]] = [
         {
@@ -147,8 +157,8 @@ def build_all_claims_audit_table(
             "claim_id": "C10",
             "section": "4-3. 국내 수급 · 대주주 양도세",
             "claim": "12월 연말 대주주 양도세 회피 매물 집중에 따른 코스닥의 코스피 대비 구조적 상대 약세",
-            "key_metric": f"12월 코스닥-코스피 일간 스프레드 {domestic_stats['dec_kq_underperf_pctp']:.3f}%p (p={domestic_stats['dec_tax_p_value']:.2e})",
-            "status": "VERIFIED" if domestic_stats["dec_kq_underperf_pctp"] < 0 else "FAILED",
+            "key_metric": f"12월 코스닥-코스피 일간 스프레드 {domestic_stats['dec_kq_underperf_pctp']:.3f}%p (t={domestic_stats['dec_tax_t_stat']:.2f}, p={domestic_stats['dec_tax_p_value']:.2e})",
+            "status": "VERIFIED" if tax_neg_and_sig else "FAILED",
         },
         {
             "claim_id": "C11",
@@ -160,9 +170,9 @@ def build_all_claims_audit_table(
         {
             "claim_id": "C12",
             "section": "5-2. 비중 확대 vs 축소 로테이션",
-            "claim": "AI반도체·배당가치·신규편입 바스켓과 양도세 회피·2X 레버리지 바스켓 간 연간 성과 격차",
-            "key_metric": f"CAGR {portfolio_df.loc[2, 'cagr_pct']:.2f}% vs {portfolio_df.loc[1, 'cagr_pct']:.2f}% / MDD {portfolio_df.loc[2, 'max_drawdown_pct']:.2f}%",
-            "status": "VERIFIED" if float(portfolio_df.loc[2, "cagr_pct"]) > float(portfolio_df.loc[1, "cagr_pct"]) else "FAILED",
+            "claim": "AI반도체·배당가치·신규편입 바스켓과 양도세 회피·2X 레버리지 바스켓 간 연간 성과 및 MDD 격차",
+            "key_metric": f"CAGR {hyean_cagr:.2f}% (KOSPI {bench_cagr:.2f}%, 2X/KQ {agg_cagr:.2f}%) / MDD {hyean_mdd:.2f}%",
+            "status": "VERIFIED" if (hyean_sharpe > bench_sharpe and hyean_cagr > agg_cagr) else "FAILED",
         },
         {
             "claim_id": "C13",
