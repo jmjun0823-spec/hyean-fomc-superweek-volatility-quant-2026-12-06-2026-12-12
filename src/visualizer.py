@@ -43,7 +43,7 @@ def render_all_verification_charts(
     ax2.legend(loc="upper left")
 
     fig.tight_layout()
-    fig.savefig(output_dir / "chart_1_macro_ai_decoupling_2010_2026.png", dpi=200)
+    fig.savefig(output_dir / "chart_1_macro_ai_decoupling_2010_2026.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
     # Chart 2: 매크로 금리·물가 이중 충격(Twin Shock) 및 국내 수급 이벤트
@@ -82,7 +82,7 @@ def render_all_verification_charts(
         ax2.text(bar.get_x() + bar.get_width() / 2, v + offset, f"{v:+.2f}", ha="center", va=va, fontweight="bold")
 
     fig.tight_layout()
-    fig.savefig(output_dir / "chart_2_twin_shock_and_krx_events.png", dpi=200)
+    fig.savefig(output_dir / "chart_2_twin_shock_and_krx_events.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
     # Chart 3: 변동성 끌림(Volatility Drag) 1X vs 2X vs -2X 정량 검증
@@ -112,11 +112,11 @@ def render_all_verification_charts(
         ax2.text(i, val - 0.15, f"{val:.2f}%p", ha="center", va="top", color="white", fontweight="bold", fontsize=9)
 
     fig.tight_layout()
-    fig.savefig(output_dir / "chart_3_volatility_drag_verification.png", dpi=200)
+    fig.savefig(output_dir / "chart_3_volatility_drag_verification.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
     # Chart 4: 데이터 기반 12월 2주차 실전 포트폴리오 전략 샤프지수 비교
-    fig, ax = plt.subplots(figsize=(11.5, 4.8))
+    fig, ax = plt.subplots(figsize=(13.5, 5.2))
     y_pos = np.arange(len(portfolio_df))
     sharpes = np.nan_to_num(portfolio_df["sharpe_ratio"].to_numpy(dtype=float), nan=0.0, posinf=1.0, neginf=-1.0)
     cagrs = np.nan_to_num(portfolio_df["cagr_pct"].to_numpy(dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
@@ -130,8 +130,8 @@ def render_all_verification_charts(
 
     max_s = float(np.max(sharpes)) if len(sharpes) > 0 else 0.0
     min_s = float(np.min(sharpes)) if len(sharpes) > 0 else 0.0
-    left_lim = min(0.0, min_s * 1.2)
-    right_lim = max(0.5, max_s * 1.45)
+    left_lim = min(-0.2, min_s * 1.4)
+    right_lim = max(1.8, max_s * 1.85)
     ax.set_xlim(left_lim, right_lim)
 
     ax.axvline(0, color="black", lw=0.8)
@@ -140,18 +140,17 @@ def render_all_verification_charts(
     ax.grid(axis="x", ls="--", alpha=0.4)
 
     for bar, sh, cg, md in zip(bars, sharpes, cagrs, mdds):
-        x_text = sh + 0.03 if sh >= 0 else sh - 0.03
-        ha_align = "left" if sh >= 0 else "right"
+        x_text = sh + 0.04 if sh >= 0 else 0.04
         ax.text(
             x_text,
             bar.get_y() + bar.get_height() / 2,
             f"Sharpe {sh:.3f} | CAGR {cg:+.2f}% | MDD {md:.2f}%",
             va="center",
-            ha=ha_align,
+            ha="left",
             fontweight="bold",
             fontsize=9.5,
         )
 
     fig.tight_layout()
-    fig.savefig(output_dir / "chart_4_portfolio_sharpe_roadmap.png", dpi=200)
+    fig.savefig(output_dir / "chart_4_portfolio_sharpe_roadmap.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
