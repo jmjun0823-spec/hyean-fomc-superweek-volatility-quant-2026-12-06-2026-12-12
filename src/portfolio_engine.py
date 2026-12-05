@@ -6,25 +6,25 @@ import pandas as pd
 
 
 def evaluate_portfolio_strategies(df: pd.DataFrame, config: Dict[str, Any]) -> pd.DataFrame:
-    """
-    [섹션 5] 데이터 기반 12월 2주차 실전 대응 로드맵의 샤프지수(Sharpe Ratio) 및
-    MDD 개선 효과를 2010~2026 전체 시계열로 백테스트합니다.
-    """
-    rf_daily = config["portfolio_roadmap"]["risk_free_rate_annual"] / 252.0
+    rf_daily = float(config["portfolio_roadmap"]["risk_free_rate_annual"]) / 252.0
 
-    r_bench = df["kospi_ret_pct"].to_numpy() / 100.0
-    r_aggressive = (0.5 * df["lev2x_etf_ret_pct"] + 0.5 * df["kosdaq_ret_pct"]).to_numpy() / 100.0
+    r_bench = df["kospi_ret_pct"].to_numpy(dtype=float) / 100.0
+    r_aggressive = (0.5 * df["lev2x_etf_ret_pct"] + 0.5 * df["kosdaq_ret_pct"]).to_numpy(dtype=float) / 100.0
 
-    is_defensive = (df["is_fomc_cpi_overlap"] | df["is_quad_witching"]).to_numpy()
+    is_defensive = (df["is_fomc_cpi_overlap"] | df["is_quad_witching"]).to_numpy(dtype=bool)
     w_cash = np.where(is_defensive, 0.45, 0.25)
     w_ai = np.where(is_defensive, 0.25, 0.40)
     w_val = np.where(is_defensive, 0.30, 0.35)
 
     r_hyean = (
-        w_ai * (df["ai_semi_ret_pct"].to_numpy() / 100.0)
-        + w_val * (df["value_ret_pct"].to_numpy() / 100.0)
+        w_ai * (df["ai_semi_ret_pct"].to_numpy(dtype=float) / 100.0)
+        + w_val * (df["value_ret_pct"].to_numpy(dtype=float) / 100.0)
         + w_cash * rf_daily
-        + np.where(df["is_krx_rebalance"].to_numpy(), 0.15 * (df["krx_rebal_inclusion_alpha_pct"].to_numpy() / 100.0), 0.0)
+        + np.where(
+            df["is_krx_rebalance"].to_numpy(dtype=bool),
+            0.15 * (df["krx_rebal_inclusion_alpha_pct"].to_numpy(dtype=float) / 100.0),
+            0.0,
+        )
     )
 
     strategies = [
@@ -34,20 +34,26 @@ def evaluate_portfolio_strategies(df: pd.DataFrame, config: Dict[str, Any]) -> p
     ]
 
     rows = []
+    n_obs = max(len(df), 1)
     for name, r in strategies:
-        cum = np.cumprod(1.0 + r)
-        cagr = (cum[-1] ** (252.0 / len(r)) - 1.0) * 100.0
-        ann_vol = np.std(r, ddof=1) * np.sqrt(252.0) * 100.0
-        sharpe = ((np.mean(r) - rf_daily) / np.std(r, ddof=1)) * np.sqrt(252.0)
+        r_clean = np.nan_to_num(r, nan=0.0, posinf=0.0, neginf=0.0)
+        cum = np.cumprod(1.0 + r_clean)
+        cagr = ((float(cum[-1]) ** (252.0 / n_obs)) - 1.0) * 100.0
+        std_r = float(np.std(r_clean, ddof=1)) if len(r_clean) > 1 else 0.0
+        ann_vol = std_r * np.sqrt(252.0) * 100.0
+        sharpe = ((float(np.mean(r_clean)) - rf_daily) / std_r) * np.sqrt(252.0) if std_r > 1e-12 else 0.0
+        if not np.isfinite(sharpe):
+            sharpe = 0.0
         peak = np.maximum.accumulate(cum)
-        mdd = np.min((cum - peak) / peak) * 100.0
+        mdd = float(np.min((cum - peak) / peak)) * 100.0
+
         rows.append(
             {
                 "strategy": name,
-                "cagr_pct": round(float(cagr), 2),
-                "annual_vol_pct": round(float(ann_vol), 2),
+                "cagr_pct": round(float(cagr) if np.isfinite(cagr) else 0.0, 2),
+                "annual_vol_pct": round(float(ann_vol) if np.isfinite(ann_vol) else 0.0, 2),
                 "sharpe_ratio": round(float(sharpe), 3),
-                "max_drawdown_pct": round(float(mdd), 2),
+                "max_drawdown_pct": round(float(mdd) if np.isfinite(mdd) else 0.0, 2),
             }
         )
     return pd.DataFrame(rows)
@@ -61,9 +67,6 @@ def build_all_claims_audit_table(
     portfolio_df: pd.DataFrame,
     r_summary: Dict[str, Any],
 ) -> pd.DataFrame:
-    """
-    블로그 원문 전체 14개 핵심 명제(C00~C13)의 검증 결과와 핵심 지표를 1:1 판정표로 생성합니다.
-    """
     end_drag = drag_path_df.iloc[-1]
     bench_sharpe = float(portfolio_df.loc[0, "sharpe_ratio"])
     agg_sharpe = float(portfolio_df.loc[1, "sharpe_ratio"])
@@ -110,21 +113,21 @@ def build_all_claims_audit_table(
             "section": "3-1. 변동성 끌림 · 1X 결과",
             "claim": "+2.5% / -2.5% 교차 10거래일(5사이클) 반복 시 1X 기초지수 순자산가치(NAV) 변화",
             "key_metric": f"100.00 -> {end_drag['nav_1x']:.2f} ({end_drag['nav_1x'] - 100:.2f}%)",
-            "status": "VERIFIED" if abs(end_drag["nav_1x"] - 99.69) < 0.1 else "FAILED",
+            "status": "VERIFIED" if abs(float(end_drag["nav_1x"]) - 99.69) < 0.1 else "FAILED",
         },
         {
             "claim_id": "C06",
             "section": "3-2. 변동성 끌림 · 2X 잠식",
             "claim": "동일 박스권 횡보 구간에서 2X 레버리지 ETF의 기하평균 절삭(Volatility Drag) 누적 손실",
             "key_metric": f"2X NAV {end_drag['nav_2x']:.2f} (1X 대비 {end_drag['drag_gap_2x_pctp']:.2f}%p 추가 잠식)",
-            "status": "VERIFIED" if end_drag["drag_gap_2x_pctp"] < -0.8 else "FAILED",
+            "status": "VERIFIED" if float(end_drag["drag_gap_2x_pctp"]) < -0.8 else "FAILED",
         },
         {
             "claim_id": "C07",
             "section": "3-3. 변동성 끌림 · 인버스 2X",
             "claim": "양방향 급등락 장세에서 인버스 2X(-2X) ETF 역시 동일한 구조적 음의 복리 훼손 발생",
             "key_metric": f"-2X NAV {end_drag['nav_inv2x']:.2f} (원금 대비 {end_drag['nav_inv2x'] - 100:.2f}% 손실)",
-            "status": "VERIFIED" if end_drag["nav_inv2x"] < end_drag["nav_1x"] else "FAILED",
+            "status": "VERIFIED" if float(end_drag["nav_inv2x"]) < float(end_drag["nav_1x"]) else "FAILED",
         },
         {
             "claim_id": "C08",
@@ -159,7 +162,7 @@ def build_all_claims_audit_table(
             "section": "5-2. 비중 확대 vs 축소 로테이션",
             "claim": "AI반도체·배당가치·신규편입 바스켓과 양도세 회피·2X 레버리지 바스켓 간 연간 성과 격차",
             "key_metric": f"CAGR {portfolio_df.loc[2, 'cagr_pct']:.2f}% vs {portfolio_df.loc[1, 'cagr_pct']:.2f}% / MDD {portfolio_df.loc[2, 'max_drawdown_pct']:.2f}%",
-            "status": "VERIFIED" if portfolio_df.loc[2, "cagr_pct"] > portfolio_df.loc[1, "cagr_pct"] else "FAILED",
+            "status": "VERIFIED" if float(portfolio_df.loc[2, "cagr_pct"]) > float(portfolio_df.loc[1, "cagr_pct"]) else "FAILED",
         },
         {
             "claim_id": "C13",
