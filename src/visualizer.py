@@ -98,7 +98,7 @@ def render_all_verification_charts(
     ax1.legend()
 
     decays = np.nan_to_num(drag_stress_df["extra_leverage_decay_pctp"].to_numpy(dtype=float), nan=0.0)
-    ax2.bar(
+    bars3 = ax2.bar(
         drag_stress_df["daily_swing_pct"].astype(str) + "%",
         decays,
         color="#b91c1c",
@@ -108,8 +108,19 @@ def render_all_verification_charts(
     ax2.set_ylabel("Extra 2X Decay vs 1X after 10 Days (%p)")
     ax2.set_title("Chart 3B: Non-Linear Volatility Drag by Swing Size", fontsize=12, fontweight="bold")
     ax2.grid(axis="y", ls="--", alpha=0.4)
-    for i, val in enumerate(decays):
-        ax2.text(i, val - 0.15, f"{val:.2f}%p", ha="center", va="top", color="white", fontweight="bold", fontsize=9)
+    min_d = float(np.min(decays)) if len(decays) > 0 else -2.5
+    ax2.set_ylim(min_d * 1.18, 0.15)
+    for bar, val in zip(bars3, decays):
+        ax2.text(
+            bar.get_x() + bar.get_width() / 2,
+            val - 0.04,
+            f"{val:.2f}%p",
+            ha="center",
+            va="top",
+            color="#111827",
+            fontweight="bold",
+            fontsize=9,
+        )
 
     fig.tight_layout()
     fig.savefig(output_dir / "chart_3_volatility_drag_verification.png", dpi=200, bbox_inches="tight")
