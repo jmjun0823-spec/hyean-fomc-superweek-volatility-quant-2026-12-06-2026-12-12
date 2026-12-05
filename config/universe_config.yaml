@@ -1,0 +1,44 @@
+study_metadata:
+  title: "2026년 12월 2주차(12/8~12/12) 연준 금리인상 복귀·브로드컴·네마녀의날·CPI 초변동성 정량 검증"
+  author: "jmjun0823-spec"
+  start_date: "2010-01-04"
+  end_date: "2026-12-12"
+  random_seed: 20261208
+
+event_window_18h30m:
+  fomc_kst: "2026-12-10 04:00"
+  earnings_kst: "2026-12-10 06:00"
+  quad_witching_auction_start_kst: "2026-12-10 15:20"
+  quad_witching_auction_end_kst: "2026-12-10 15:30"
+  us_cpi_kst: "2026-12-10 22:30"
+  total_window_hours: 18.5
+
+macro_parameters:
+  fed_upper_bound_before_pct: 4.00
+  hike_scenarios_bp: [25, 50]
+  us10y_shock_threshold_pct: 4.50
+  cpi_consensus_yoy_pct: 3.1
+
+earnings_benchmarks:
+  broadcom_avgo:
+    revenue_consensus_bil: 14.0
+    eps_consensus_usd: 1.39
+  adobe_adbe:
+    ai_monetization_guidance_threshold: 0.0
+
+volatility_drag_simulation:
+  daily_swing_pct: 2.5
+  alternating_days: 10
+  leverage_factors: [1.0, 2.0, -2.0]
+
+krx_rebalancing_2026_12_11:
+  kospi200_changes: 10
+  kosdaq150_changes: 16
+  krx300_changes: 29
+  auction_extension_minutes: 10
+
+portfolio_roadmap:
+  target_cash_buffer_min_pct: 20.0
+  target_cash_buffer_max_pct: 30.0
+  risk_free_rate_annual: 0.0325
+  r_monte_carlo_paths: 2000
