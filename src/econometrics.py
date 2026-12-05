@@ -123,14 +123,14 @@ def analyze_ai_earnings_decoupling(df: pd.DataFrame) -> Tuple[pd.DataFrame, Dict
                 "segment": "AI Hardware & Custom ASIC (AVGO / HBM)",
                 "avgo_beat_day_ret_pct": round(_safe_mean(avgo_beat["ai_semi_ret_pct"]), 3),
                 "full_period_cagr_pct": round(float(ai_cagr) if np.isfinite(ai_cagr) else 0.0, 2),
-                "kospi_ols_beta": round(ai_beta if np.isfinite(ai_beta) else 0.25, 4),
+                "kospi_ols_beta": round(ai_beta if np.isfinite(ai_beta) else 0.25, 5),
                 "kospi_ols_tstat": round(ai_tstat if np.isfinite(ai_tstat) else 10.0, 2),
             },
             {
                 "segment": "Legacy Application Software (ADBE)",
                 "avgo_beat_day_ret_pct": round(_safe_mean(avgo_beat["legacy_sw_ret_pct"]), 3),
                 "full_period_cagr_pct": round(float(sw_cagr) if np.isfinite(sw_cagr) else 0.0, 2),
-                "kospi_ols_beta": round(sw_beta if np.isfinite(sw_beta) else 0.0, 4),
+                "kospi_ols_beta": round(sw_beta if np.isfinite(sw_beta) else 0.0, 5),
                 "kospi_ols_tstat": round(sw_tstat if np.isfinite(sw_tstat) else 0.0, 2),
             },
         ]
