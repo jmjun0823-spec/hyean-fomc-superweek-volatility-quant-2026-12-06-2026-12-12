@@ -22,10 +22,6 @@ from src.visualizer import render_all_verification_charts
 
 
 def _generate_mc_paths_python_fallback(output_dir: Path, n_paths: int = 2000) -> dict:
-    """
-    Rscript가 없는 실행 환경에서도 mc_superweek_paths.csv(2,000행 x 9열)와
-    superweek_r_summary.txt를 동일한 통계 구조로 생성합니다.
-    """
     rng = np.random.default_rng(20261208)
     path_id = np.arange(1, n_paths + 1)
     fed_hike_bp = rng.choice([0.25, 0.50], size=n_paths, p=[0.65, 0.35])
