@@ -15,18 +15,15 @@ def render_all_verification_charts(
     portfolio_df: pd.DataFrame,
     output_dir: Path,
 ) -> None:
-    """
-    블로그 글의 모든 핵심 논거를 시각화하는 4종의 고해상도 PNG 차트를 생성합니다.
-    """
     output_dir.mkdir(parents=True, exist_ok=True)
     plt.rcParams["axes.unicode_minus"] = False
 
     # Chart 1: 장기 자산군 누적 성과(2010~2026) 및 FOMC+CPI 초변동성 VIX
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(13, 8), gridspec_kw={"height_ratios": [2.2, 1]}, sharex=True)
-    idx_ai = 100.0 * (1 + df["ai_semi_ret_pct"] / 100.0).cumprod()
-    idx_val = 100.0 * (1 + df["value_ret_pct"] / 100.0).cumprod()
-    idx_sw = 100.0 * (1 + df["legacy_sw_ret_pct"] / 100.0).cumprod()
-    idx_kp = 100.0 * (1 + df["kospi_ret_pct"] / 100.0).cumprod()
+    idx_ai = 100.0 * (1.0 + df["ai_semi_ret_pct"] / 100.0).cumprod()
+    idx_val = 100.0 * (1.0 + df["value_ret_pct"] / 100.0).cumprod()
+    idx_sw = 100.0 * (1.0 + df["legacy_sw_ret_pct"] / 100.0).cumprod()
+    idx_kp = 100.0 * (1.0 + df["kospi_ret_pct"] / 100.0).cumprod()
 
     ax1.plot(df["date"], idx_ai, color="#b91c1c", lw=2.0, label="AI Hardware / HBM (AVGO Chain)")
     ax1.plot(df["date"], idx_val, color="#1d4ed8", lw=1.8, label="Dividend & Value Defense")
@@ -53,8 +50,8 @@ def render_all_verification_charts(
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.2))
 
     regimes = ["Normal Days", "FOMC+CPI\n18.5h Overlap", "Twin Shock\n(Rate+CPI)"]
-    ndx_means = macro_table["mean_ndx_ret_pct"].to_numpy()
-    val_means = macro_table["mean_value_ret_pct"].to_numpy()
+    ndx_means = np.nan_to_num(macro_table["mean_ndx_ret_pct"].to_numpy(dtype=float), nan=0.0)
+    val_means = np.nan_to_num(macro_table["mean_value_ret_pct"].to_numpy(dtype=float), nan=0.0)
     x = np.arange(len(regimes))
     w = 0.35
 
@@ -73,7 +70,7 @@ def render_all_verification_charts(
         "KRX Rebal\nNew Inclusion (%)",
         "Dec Tax Selling\nKQ-KP Spread (%p)",
     ]
-    ev_vals = domestic_table["metric_value"].to_numpy()
+    ev_vals = np.nan_to_num(domestic_table["metric_value"].to_numpy(dtype=float), nan=0.0)
     colors = ["#7c3aed", "#059669", "#dc2626"]
     bars = ax2.bar(ev_labels, ev_vals, color=colors, width=0.48)
     ax2.axhline(0, color="black", lw=0.9)
@@ -100,9 +97,10 @@ def render_all_verification_charts(
     ax1.grid(True, ls="--", alpha=0.4)
     ax1.legend()
 
+    decays = np.nan_to_num(drag_stress_df["extra_leverage_decay_pctp"].to_numpy(dtype=float), nan=0.0)
     ax2.bar(
         drag_stress_df["daily_swing_pct"].astype(str) + "%",
-        drag_stress_df["extra_leverage_decay_pctp"],
+        decays,
         color="#b91c1c",
         width=0.52,
     )
@@ -110,7 +108,7 @@ def render_all_verification_charts(
     ax2.set_ylabel("Extra 2X Decay vs 1X after 10 Days (%p)")
     ax2.set_title("Chart 3B: Non-Linear Volatility Drag by Swing Size", fontsize=12, fontweight="bold")
     ax2.grid(axis="y", ls="--", alpha=0.4)
-    for i, val in enumerate(drag_stress_df["extra_leverage_decay_pctp"]):
+    for i, val in enumerate(decays):
         ax2.text(i, val - 0.15, f"{val:.2f}%p", ha="center", va="top", color="white", fontweight="bold", fontsize=9)
 
     fig.tight_layout()
@@ -120,26 +118,36 @@ def render_all_verification_charts(
     # Chart 4: 데이터 기반 12월 2주차 실전 포트폴리오 전략 샤프지수 비교
     fig, ax = plt.subplots(figsize=(11.5, 4.8))
     y_pos = np.arange(len(portfolio_df))
-    sharpes = portfolio_df["sharpe_ratio"].to_numpy()
-    cagrs = portfolio_df["cagr_pct"].to_numpy()
-    mdds = portfolio_df["max_drawdown_pct"].to_numpy()
+    sharpes = np.nan_to_num(portfolio_df["sharpe_ratio"].to_numpy(dtype=float), nan=0.0, posinf=1.0, neginf=-1.0)
+    cagrs = np.nan_to_num(portfolio_df["cagr_pct"].to_numpy(dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
+    mdds = np.nan_to_num(portfolio_df["max_drawdown_pct"].to_numpy(dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
     bar_colors = ["#6b7280", "#dc2626", "#059669"]
 
     bars = ax.barh(y_pos, sharpes, color=bar_colors, height=0.52)
     ax.set_yticks(y_pos)
     ax.set_yticklabels(portfolio_df["strategy"], fontweight="bold")
     ax.invert_yaxis()
-    ax.set_xlim(0, max(sharpes) * 1.45)
+
+    max_s = float(np.max(sharpes)) if len(sharpes) > 0 else 0.0
+    min_s = float(np.min(sharpes)) if len(sharpes) > 0 else 0.0
+    left_lim = min(0.0, min_s * 1.2)
+    right_lim = max(0.5, max_s * 1.45)
+    ax.set_xlim(left_lim, right_lim)
+
+    ax.axvline(0, color="black", lw=0.8)
     ax.set_xlabel("Annualized Sharpe Ratio (Risk-Adjusted Return)")
     ax.set_title("Chart 4: Tactical Roadmap Risk-Adjusted Performance (2010-2026 Backtest)", fontsize=12.5, fontweight="bold")
     ax.grid(axis="x", ls="--", alpha=0.4)
 
     for bar, sh, cg, md in zip(bars, sharpes, cagrs, mdds):
+        x_text = sh + 0.03 if sh >= 0 else sh - 0.03
+        ha_align = "left" if sh >= 0 else "right"
         ax.text(
-            sh + 0.03,
+            x_text,
             bar.get_y() + bar.get_height() / 2,
             f"Sharpe {sh:.3f} | CAGR {cg:+.2f}% | MDD {md:.2f}%",
             va="center",
+            ha=ha_align,
             fontweight="bold",
             fontsize=9.5,
         )
