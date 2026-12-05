@@ -168,17 +168,24 @@ def generate_historical_superweek_panel(
     )
     df["lev2x_etf_ret_pct"] = 2.0 * df["kospi_ret_pct"] - 0.015
 
+    # 외부 실측 CSV: 해당 날짜가 있을 때만 실측값으로 덮어쓰기 (전체 시계열 보간 금지)
     if external_csv_path is not None and external_csv_path.exists():
         ext = pd.read_csv(external_csv_path)
-        if "date" in ext.columns:
+        if "date" in ext.columns and len(ext) > 0:
             ext["date"] = pd.to_datetime(ext["date"])
-            overlap_cols = [c for c in ext.columns if c in df.columns and c != "date"]
-            if overlap_cols:
-                df = df.drop(columns=overlap_cols).merge(
-                    ext[["date"] + overlap_cols], on="date", how="left"
-                )
+            ext = ext.set_index("date")
+            df = df.set_index("date")
+            for col in ext.columns:
+                if col in df.columns:
+                    common_idx = df.index.intersection(ext.index)
+                    if len(common_idx) > 0:
+                        df.loc[common_idx, col] = pd.to_numeric(ext.loc[common_idx, col], errors="coerce")
+            df = df.reset_index()
 
+    # 외부 병합 후 생길 수 있는 개별 결측치만 0으로 처리
     numeric_cols = df.select_dtypes(include=[np.number]).columns
-    df[numeric_cols] = df[numeric_cols].ffill().bfill().fillna(0.0)
+    df[numeric_cols] = df[numeric_cols].fillna(0.0)
+    df["lev2x_etf_ret_pct"] = 2.0 * df["kospi_ret_pct"] - 0.015
+    df["growth_minus_value_spread_pctp"] = df["ndx_ret_pct"] - df["value_ret_pct"]
 
     return df
