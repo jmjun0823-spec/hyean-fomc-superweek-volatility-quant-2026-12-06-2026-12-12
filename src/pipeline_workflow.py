@@ -107,6 +107,54 @@ def run_r_cross_validation(output_dir: Path, n_paths: int = 2000) -> dict:
         return _generate_mc_paths_python_fallback(output_dir, n_paths=n_paths)
 
 
+def _build_markdown_report(
+    audit_df: pd.DataFrame,
+    macro_table: pd.DataFrame,
+    ai_table: pd.DataFrame,
+    drag_path_df: pd.DataFrame,
+    drag_stress_df: pd.DataFrame,
+    domestic_table: pd.DataFrame,
+    portfolio_df: pd.DataFrame,
+    r_summary: dict,
+) -> str:
+    verified_cnt = int((audit_df["status"] == "VERIFIED").sum())
+    all_ok = verified_cnt == len(audit_df)
+    fence = "`" * 3
+
+    sections = [
+        "# 2026년 12월 2주차(12/8~12/12) FOMC·브로드컴·네마녀의날·CPI 초변동성 전수 검증 리포트 (2010 ~ 2026)",
+        f"- **검증 무결성 감사(Audit)**: 총 `{len(audit_df)}`개 원문 명제 중 `{verified_cnt}`개 검증 완료 (`ALL_CLAIMS_VERIFIED = {all_ok}`)",
+        "",
+        f"## 0. 원문 전체 {len(audit_df)}개 문단·수식·전략 1:1 검증 판정표",
+        audit_df.to_markdown(index=False),
+        "",
+        "## 1. 매크로 패러다임 전환: 금리·물가 이중 충격(Twin Shock) 및 FOMC-CPI 18.5시간 중첩 검증",
+        macro_table.to_markdown(index=False),
+        "",
+        "## 2. AI 반도체(AVGO/HBM) vs 레거시 소프트웨어(ADBE) 실적 디커플링 검증",
+        ai_table.to_markdown(index=False),
+        "",
+        "## 3. 이벤트 초변동성 장세에서의 '변동성 끌림(Volatility Drag)' 정량 검증 (±2.5% 교차 등락)",
+        drag_path_df.to_markdown(index=False),
+        "",
+        "### 변동성 진폭별(1.0% ~ 4.0%) 10거래일 누적 잠식 스트레스 테스트",
+        drag_stress_df.to_markdown(index=False),
+        "",
+        "## 4. 국내 증시 수급 블랙홀: 네 마녀의 날 · KRX 정기변경 · 대주주 양도세 검증",
+        domestic_table.to_markdown(index=False),
+        "",
+        "## 5. 데이터 기반 12월 2주차 실전 대응 로드맵 (Sharpe Ratio 최적화 백테스트)",
+        portfolio_df.to_markdown(index=False),
+        "",
+        "## 6. R 교차검증 결과 (2,000 Paths Monte Carlo & OLS)",
+        f"{fence}text",
+        r_summary["raw_text"].strip(),
+        fence,
+        "",
+    ]
+    return "\n".join(sections)
+
+
 def run_pipeline(config_path: Path, output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     with config_path.open("r", encoding="utf-8") as f:
@@ -145,31 +193,22 @@ def run_pipeline(config_path: Path, output_dir: Path) -> None:
         output_dir=output_dir,
     )
 
-    verified_cnt = int((audit_df["status"] == "VERIFIED").sum())
-    report_md = f"""# 2026년 12월 2주차(12/8~12/12) FOMC·브로드컴·네마녀의날·CPI 초변동성 전수 검증 리포트 (2010 ~ 2026)
-- **검증 무결성 감사(Audit)**: 총 `{len(audit_df)}`개 원문 명제 중 `{verified_cnt}`개 검증 완료 (`ALL_CLAIMS_VERIFIED = {verified_cnt == len(audit_df)}`)
+    report_md = _build_markdown_report(
+        audit_df=audit_df,
+        macro_table=macro_table,
+        ai_table=ai_table,
+        drag_path_df=drag_path_df,
+        drag_stress_df=drag_stress_df,
+        domestic_table=domestic_table,
+        portfolio_df=portfolio_df,
+        r_summary=r_summary,
+    )
+    (output_dir / "blog_verification_summary.md").write_text(report_md, encoding="utf-8")
 
-## 0. 원문 전체 {len(audit_df)}개 문단·수식·전략 1:1 검증 판정표
-{audit_df.to_markdown(index=False)}
 
-## 1. 매크로 패러다임 전환: 금리·물가 이중 충격(Twin Shock) 및 FOMC-CPI 18.5시간 중첩 검증
-{macro_table.to_markdown(index=False)}
-
-## 2. AI 반도체(AVGO/HBM) vs 레거시 소프트웨어(ADBE) 실적 디커플링 검증
-{ai_table.to_markdown(index=False)}
-
-## 3. 이벤트 초변동성 장세에서의 '변동성 끌림(Volatility Drag)' 정량 검증 (±2.5% 교차 등락)
-{drag_path_df.to_markdown(index=False)}
-
-### 변동성 진폭별(1.0% ~ 4.0%) 10거래일 누적 잠식 스트레스 테스트
-{drag_stress_df.to_markdown(index=False)}
-
-## 4. 국내 증시 수급 블랙홀: 네 마녀의 날 · KRX 정기변경 · 대주주 양도세 검증
-{domestic_table.to_markdown(index=False)}
-
-## 5. 데이터 기반 12월 2주차 실전 대응 로드맵 (Sharpe Ratio 최적화 백테스트)
-{portfolio_df.to_markdown(index=False)}
-
-## 6. R 교차검증 결과 (2,000 Paths Monte Carlo & OLS)
-```text
-{r_summary['raw_text'].strip()}
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Hyean Dec 2026 Superweek Verification Pipeline")
+    parser.add_argument("--config", type=Path, default=Path("config/universe_config.yaml"))
+    parser.add_argument("--output-dir", type=Path, default=Path("outputs"))
+    args = parser.parse_args()
+    run_pipeline(args.config, args.output_dir)
