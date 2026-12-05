@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hyean-fomc-superweek-quant-2026"
+version = "1.0.0"
+description = "Quantitative Verification Pipeline for Dec 2026 FOMC Rate-Hike Return, Broadcom/Adobe Earnings, Quadruple Witching, CPI & Volatility Drag"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
